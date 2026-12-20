@@ -9,6 +9,12 @@ public final class MetricsStore {
     public private(set) var cpu: CPUSnapshot?
     public private(set) var memory: MemorySnapshot?
     public private(set) var diskUsage: DiskUsageSnapshot?
+    public private(set) var externalVolumes: [ExternalVolume] = []
+    @ObservationIgnored public var onVolumeCountChange: (() -> Void)?
+    @ObservationIgnored private var scanningVolumes = false
+    public private(set) var driveTemperatures: [UInt64: Int] = [:]
+    public var diskTemperature: Int? { startupDriver.flatMap { driveTemperatures[$0] } }
+    @ObservationIgnored private var samplingTemperatures = false
     public private(set) var diskIO: DiskIORates?
     public private(set) var power: PowerSnapshot?
     public private(set) var cpuTemperature: Double?
@@ -31,7 +37,9 @@ public final class MetricsStore {
     @ObservationIgnored private let smcTemperature = SMCTemperature()
 
     @ObservationIgnored private var previousCPU: CPUSample?
-    @ObservationIgnored private var previousIO: (counters: DiskIOCounters, at: Date)?
+    @ObservationIgnored private var previousIO: (counters: [UInt64: DiskIOCounters], at: Date)?
+    @ObservationIgnored private var startupDriver: UInt64?
+    public private(set) var driveRates: [UInt64: DiskIORates] = [:]
     @ObservationIgnored private var previousNetIO: (counters: NetIOCounters, at: Date)?
     @ObservationIgnored private var previousProcs: (samples: [ProcSample], at: Date)?
     @ObservationIgnored private var timers: [Timer] = []
@@ -60,7 +68,7 @@ public final class MetricsStore {
             makeTimer(interval, tolerance: interval * 0.2) { $0.refreshFast() },
             makeTimer(5, tolerance: 1) { $0.refreshProcesses() },
             makeTimer(60, tolerance: 15) { $0.refreshDiskUsage() },
-            makeTimer(30, tolerance: 8) { $0.refreshPower() },
+            makeTimer(30, tolerance: 8) { $0.refreshPower(); $0.refreshDriveTemperatures() },
         ]
     }
 
@@ -102,19 +110,15 @@ public final class MetricsStore {
         if let mem = memoryCollector.sample() {
             memory = mem
         }
-        if let counters = diskCollector.ioCounters() {
-            let now = Date()
-            if let prev = previousIO {
-                diskIO = DiskIO.rates(
-                    previous: prev.counters,
-                    current: counters,
-                    interval: now.timeIntervalSince(prev.at)
-                )
-            }
-            previousIO = (counters, now)
-        } else {
-            previousIO = nil // IOKit failure → next sample pair starts fresh
+        let samples = diskCollector.countersByDriver()
+        let sampledAt = Date()
+        if startupDriver == nil { startupDriver = diskCollector.driverID() }
+        if let prev = previousIO {
+            driveRates = DiskIO.deviceRates(previous: prev.counters, current: samples,
+                                            interval: sampledAt.timeIntervalSince(prev.at))
+            diskIO = startupDriver.flatMap { driveRates[$0] }
         }
+        previousIO = (samples, sampledAt)
         if let counters = networkCollector.ioCounters() {
             let now = Date()
             if let prev = previousNetIO {
@@ -162,10 +166,37 @@ public final class MetricsStore {
         }
     }
 
+    private func refreshDriveTemperatures() {
+        guard !samplingTemperatures else { return }
+        var ids = Set(externalVolumes.compactMap(\.driverID))
+        if let startupDriver { ids.insert(startupDriver) }
+        samplingTemperatures = true
+        Task { [weak self, ids] in
+            let readings = await Task.detached(priority: .utility) { DriveTemperature.read(ids) }.value
+            self?.driveTemperatures = readings
+            self?.samplingTemperatures = false
+        }
+    }
+
     /// Disk usage — every 60 seconds (changes slowly).
     public func refreshDiskUsage() {
         if let usage = diskCollector.usage() {
             diskUsage = usage
+        }
+        // A sleeping drive can block filesystem queries for several seconds.
+        guard !scanningVolumes else { return }
+        scanningVolumes = true
+        Task { [weak self] in
+            let volumes = await Task.detached(priority: .utility) {
+                DiskCollector().externalVolumes()
+            }.value
+            guard let self else { return }
+            scanningVolumes = false
+            let resized = volumes.count != externalVolumes.count
+            let changed = volumes.map(\.driverID) != externalVolumes.map(\.driverID)
+            externalVolumes = volumes
+            if changed || driveTemperatures.isEmpty { refreshDriveTemperatures() }
+            if resized { onVolumeCountChange?() }
         }
     }
 

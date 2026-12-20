@@ -80,16 +80,21 @@ public struct MemorySectionView: View, Equatable {
 }
 
 public struct DiskSectionView: View, Equatable {
+    let title: String
     let usage: DiskUsageSnapshot?
     let io: DiskIORates?
 
-    public init(usage: DiskUsageSnapshot?, io: DiskIORates?) {
+    let temperature: Int?
+
+    public init(usage: DiskUsageSnapshot?, io: DiskIORates?, temperature: Int? = nil, title: String = "Disk") {
+        self.temperature = temperature
+        self.title = title
         self.usage = usage
         self.io = io
     }
 
     public var body: some View {
-        SectionView(icon: "▦", title: "Disk") {
+        SectionView(icon: "▦", title: title) {
             if usage == nil && io == nil {
                 Text("No data").foregroundStyle(Theme.dim)
             } else {
@@ -98,8 +103,12 @@ public struct DiskSectionView: View, Equatable {
                     TextRow(label: "Total", value: "\(Fmt.gigabytes(u.total)) · \(u.fileSystem)")
                     TextRow(label: "Space", value: Fmt.usedFreePair(used: u.used, free: u.free))
                 }
+                TextRow(label: "Temp", value: temperature.map { "\($0)°C" } ?? "—")
+                    .help("SMART temperature · Requires smartctl and a supported drive")
                 if let io {
                     TextRow(label: "Speed", value: Fmt.readWritePair(read: io.read, write: io.write))
+                } else {
+                    TextRow(label: "Speed", value: "—")
                 }
             }
         }

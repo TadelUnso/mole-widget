@@ -3,6 +3,34 @@ import Testing
 @testable import MoleWidgetCore
 
 @Suite struct DiskTests {
+    @Test func smartTemperature() {
+        #expect(DriveTemperature.parse(Data(#"{"temperature":{"current":49}}"#.utf8)) == 49)
+        #expect(DriveTemperature.parse(Data(#"{"temperature":{"current":255}}"#.utf8)) == nil)
+        #expect(DriveTemperature.parse(Data("{}".utf8)) == nil)
+        #expect(DriveTemperature.parse(Data()) == nil)
+    }
+
+    @Test func separateDeviceRates() {
+        let zero = DiskIOCounters(bytesRead: 0, bytesWritten: 0)
+        let rates = DiskIO.deviceRates(previous: [1: zero, 2: zero, 3: zero],
+            current: [1: DiskIOCounters(bytesRead: 200, bytesWritten: 0),
+                      2: DiskIOCounters(bytesRead: 0, bytesWritten: 600), 4: zero], interval: 2)
+        #expect(rates[1]?.read == 100)
+        #expect(rates[1]?.write == 0)
+        #expect(rates[2]?.read == 0)
+        #expect(rates[2]?.write == 300)
+        #expect(rates[3] == nil)
+        #expect(rates[4] == nil)
+    }
+
+    @Test func externalVolumeSelection() {
+        #expect(ExternalVolume.accepts(local: true, isInternal: false))
+        #expect(!ExternalVolume.accepts(local: true, isInternal: true))
+        #expect(!ExternalVolume.accepts(local: false, isInternal: false))
+        #expect(!ExternalVolume.accepts(local: true, isInternal: nil))
+        #expect(!ExternalVolume.accepts(local: nil, isInternal: false))
+    }
+
     @Test func ratesFromCounterDeltas() {
         let prev = DiskIOCounters(bytesRead: 1000, bytesWritten: 2000)
         let cur = DiskIOCounters(bytesRead: 1000 + 2_097_152, bytesWritten: 2000 + 1_048_576)

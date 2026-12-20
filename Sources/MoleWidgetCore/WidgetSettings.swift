@@ -88,6 +88,7 @@ public enum WidgetSettings {
     public static let showHeaderKey    = "showHeader"
     public static let showCPUKey       = "showCPU"
     public static let showMemoryKey    = "showMemory"
+    public static let showExternalKey  = "showExternalDrives"
     public static let showDiskKey      = "showDisk"
     public static let showPowerKey     = "showPower"
     public static let showNetworkKey   = "showNetwork"
