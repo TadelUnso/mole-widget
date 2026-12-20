@@ -39,6 +39,7 @@ struct MoleWidgetApp: App {
     @AppStorage(WidgetSettings.showHeaderKey)    private var showHeader    = true
     @AppStorage(WidgetSettings.showCPUKey)       private var showCPU       = true
     @AppStorage(WidgetSettings.showMemoryKey)    private var showMemory    = true
+    @AppStorage(WidgetSettings.showExternalKey)  private var showExternal  = true
     @AppStorage(WidgetSettings.showDiskKey)      private var showDisk      = true
     @AppStorage(WidgetSettings.showPowerKey)     private var showPower     = true
     @AppStorage(WidgetSettings.showNetworkKey)   private var showNetwork   = true
@@ -119,6 +120,7 @@ struct MoleWidgetApp: App {
                     Toggle("CPU",       isOn: $showCPU)
                     Toggle("Memory",    isOn: $showMemory)
                     Toggle("Disk",      isOn: $showDisk)
+                    Toggle("External drives", isOn: $showExternal)
                     Toggle("Power",     isOn: $showPower)
                     Toggle("Network",   isOn: $showNetwork)
                     Toggle("Processes", isOn: $showProcesses)
@@ -388,6 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // without this, a missing autosave entry (fresh install, cleared
         // defaults) would leave the window at fittingSize and ignore
         // widgetWidthKey until the user touches a setting.
+        store.onVolumeCountChange = { [weak self] in self?.syncWindowSize() }
         syncWindowSize()
 
         // UserDefaults changes drive two things:

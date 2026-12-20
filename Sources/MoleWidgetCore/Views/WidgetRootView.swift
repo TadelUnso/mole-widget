@@ -6,7 +6,7 @@ import SwiftUI
 /// Ordered list of section slots. The order is fixed; visibility flags select which
 /// slots appear in the grid. Using an enum makes ForEach ids stable and unique.
 enum WidgetSection: Int, CaseIterable, Identifiable {
-    case cpu, memory, disk, power, network, processes
+    case cpu, memory, disk, external, power, network, processes
     var id: Int { rawValue }
 }
 
@@ -20,7 +20,7 @@ private enum SizePreset: CaseIterable {
     var sections: Set<WidgetSection> {
         switch self {
         case .small:  return [.cpu, .memory]
-        case .medium: return [.cpu, .memory, .disk, .power]
+        case .medium: return [.cpu, .memory, .disk, .external, .power]
         case .large:  return Set(WidgetSection.allCases)
         }
     }
@@ -32,7 +32,7 @@ private enum SizePreset: CaseIterable {
     var helpText: String {
         switch self {
         case .small:  return "Small — CPU & Memory"
-        case .medium: return "Medium — CPU, Memory, Disk & Power"
+        case .medium: return "Medium — CPU, Memory, Disk, external drives & Power"
         case .large:  return "Large — all sections"
         }
     }
@@ -63,6 +63,7 @@ public struct WidgetRootView: View {
     @AppStorage(WidgetSettings.showHeaderKey)    private var showHeader    = true
     @AppStorage(WidgetSettings.showCPUKey)       private var showCPU       = true
     @AppStorage(WidgetSettings.showMemoryKey)    private var showMemory    = true
+    @AppStorage(WidgetSettings.showExternalKey)  private var showExternal  = true
     @AppStorage(WidgetSettings.showDiskKey)      private var showDisk      = true
     @AppStorage(WidgetSettings.showPowerKey)     private var showPower     = true
     @AppStorage(WidgetSettings.showNetworkKey)   private var showNetwork   = true
@@ -82,6 +83,7 @@ public struct WidgetRootView: View {
             case .cpu:       return showCPU
             case .memory:    return showMemory
             case .disk:      return showDisk
+            case .external:  return showExternal && !store.externalVolumes.isEmpty
             case .power:     return showPower
             case .network:   return showNetwork
             case .processes: return showProcesses
@@ -96,6 +98,7 @@ public struct WidgetRootView: View {
             case .cpu:       return showCPU
             case .memory:    return showMemory
             case .disk:      return showDisk
+            case .external:  return showExternal
             case .power:     return showPower
             case .network:   return showNetwork
             case .processes: return showProcesses
@@ -108,6 +111,7 @@ public struct WidgetRootView: View {
         showCPU       = preset.sections.contains(.cpu)
         showMemory    = preset.sections.contains(.memory)
         showDisk      = preset.sections.contains(.disk)
+        showExternal  = preset.sections.contains(.external)
         showPower     = preset.sections.contains(.power)
         showNetwork   = preset.sections.contains(.network)
         showProcesses = preset.sections.contains(.processes)
@@ -202,6 +206,14 @@ public struct WidgetRootView: View {
             MemorySectionView(snapshot: store.memory).equatable()
         case .disk:
             DiskSectionView(usage: store.diskUsage, io: store.diskIO).equatable()
+        case .external:
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(store.externalVolumes) { volume in
+                    DiskSectionView(usage: volume.usage,
+                                    io: volume.driverID.flatMap { store.driveRates[$0] },
+                                    title: volume.name).equatable()
+                }
+            }
         case .power:
             PowerSectionView(snapshot: store.power).equatable()
         case .network:

@@ -2,6 +2,16 @@ import Foundation
 
 /// Pure math: rates computed from cumulative counter deltas.
 public enum DiskIO {
+    static func deviceRates(previous: [UInt64: DiskIOCounters], current: [UInt64: DiskIOCounters],
+                            interval: TimeInterval) -> [UInt64: DiskIORates] {
+        var result: [UInt64: DiskIORates] = [:]
+        for (id, counters) in current {
+            guard let baseline = previous[id] else { continue }
+            result[id] = rates(previous: baseline, current: counters, interval: interval)
+        }
+        return result
+    }
+
     public static func rates(
         previous: DiskIOCounters,
         current: DiskIOCounters,
