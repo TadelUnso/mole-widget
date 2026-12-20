@@ -84,7 +84,10 @@ public struct DiskSectionView: View, Equatable {
     let usage: DiskUsageSnapshot?
     let io: DiskIORates?
 
-    public init(usage: DiskUsageSnapshot?, io: DiskIORates?, title: String = "Disk") {
+    let temperature: Int?
+
+    public init(usage: DiskUsageSnapshot?, io: DiskIORates?, temperature: Int? = nil, title: String = "Disk") {
+        self.temperature = temperature
         self.title = title
         self.usage = usage
         self.io = io
@@ -100,6 +103,8 @@ public struct DiskSectionView: View, Equatable {
                     TextRow(label: "Total", value: "\(Fmt.gigabytes(u.total)) · \(u.fileSystem)")
                     TextRow(label: "Space", value: Fmt.usedFreePair(used: u.used, free: u.free))
                 }
+                TextRow(label: "Temp", value: temperature.map { "\($0)°C" } ?? "—")
+                    .help("SMART temperature · Requires smartctl and a supported drive")
                 if let io {
                     TextRow(label: "Speed", value: Fmt.readWritePair(read: io.read, write: io.write))
                 } else {

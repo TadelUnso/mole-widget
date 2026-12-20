@@ -12,6 +12,9 @@ public final class MetricsStore {
     public private(set) var externalVolumes: [ExternalVolume] = []
     @ObservationIgnored public var onVolumeCountChange: (() -> Void)?
     @ObservationIgnored private var scanningVolumes = false
+    public private(set) var driveTemperatures: [UInt64: Int] = [:]
+    public var diskTemperature: Int? { startupDriver.flatMap { driveTemperatures[$0] } }
+    @ObservationIgnored private var samplingTemperatures = false
     public private(set) var diskIO: DiskIORates?
     public private(set) var power: PowerSnapshot?
     public private(set) var cpuTemperature: Double?
@@ -65,7 +68,7 @@ public final class MetricsStore {
             makeTimer(interval, tolerance: interval * 0.2) { $0.refreshFast() },
             makeTimer(5, tolerance: 1) { $0.refreshProcesses() },
             makeTimer(60, tolerance: 15) { $0.refreshDiskUsage() },
-            makeTimer(30, tolerance: 8) { $0.refreshPower() },
+            makeTimer(30, tolerance: 8) { $0.refreshPower(); $0.refreshDriveTemperatures() },
         ]
     }
 
@@ -163,6 +166,18 @@ public final class MetricsStore {
         }
     }
 
+    private func refreshDriveTemperatures() {
+        guard !samplingTemperatures else { return }
+        var ids = Set(externalVolumes.compactMap(\.driverID))
+        if let startupDriver { ids.insert(startupDriver) }
+        samplingTemperatures = true
+        Task { [weak self, ids] in
+            let readings = await Task.detached(priority: .utility) { DriveTemperature.read(ids) }.value
+            self?.driveTemperatures = readings
+            self?.samplingTemperatures = false
+        }
+    }
+
     /// Disk usage — every 60 seconds (changes slowly).
     public func refreshDiskUsage() {
         if let usage = diskCollector.usage() {
@@ -178,7 +193,9 @@ public final class MetricsStore {
             guard let self else { return }
             scanningVolumes = false
             let resized = volumes.count != externalVolumes.count
+            let changed = volumes.map(\.driverID) != externalVolumes.map(\.driverID)
             externalVolumes = volumes
+            if changed || driveTemperatures.isEmpty { refreshDriveTemperatures() }
             if resized { onVolumeCountChange?() }
         }
     }

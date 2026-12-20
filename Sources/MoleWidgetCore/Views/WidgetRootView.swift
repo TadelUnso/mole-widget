@@ -205,12 +205,13 @@ public struct WidgetRootView: View {
         case .memory:
             MemorySectionView(snapshot: store.memory).equatable()
         case .disk:
-            DiskSectionView(usage: store.diskUsage, io: store.diskIO).equatable()
+            DiskSectionView(usage: store.diskUsage, io: store.diskIO, temperature: store.diskTemperature).equatable()
         case .external:
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(store.externalVolumes) { volume in
                     DiskSectionView(usage: volume.usage,
                                     io: volume.driverID.flatMap { store.driveRates[$0] },
+                                    temperature: volume.driverID.flatMap { store.driveTemperatures[$0] },
                                     title: volume.name).equatable()
                 }
             }

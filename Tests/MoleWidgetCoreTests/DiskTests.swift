@@ -3,6 +3,13 @@ import Testing
 @testable import MoleWidgetCore
 
 @Suite struct DiskTests {
+    @Test func smartTemperature() {
+        #expect(DriveTemperature.parse(Data(#"{"temperature":{"current":49}}"#.utf8)) == 49)
+        #expect(DriveTemperature.parse(Data(#"{"temperature":{"current":255}}"#.utf8)) == nil)
+        #expect(DriveTemperature.parse(Data("{}".utf8)) == nil)
+        #expect(DriveTemperature.parse(Data()) == nil)
+    }
+
     @Test func separateDeviceRates() {
         let zero = DiskIOCounters(bytesRead: 0, bytesWritten: 0)
         let rates = DiskIO.deviceRates(previous: [1: zero, 2: zero, 3: zero],
