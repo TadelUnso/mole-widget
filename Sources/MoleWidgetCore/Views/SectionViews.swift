@@ -80,16 +80,18 @@ public struct MemorySectionView: View, Equatable {
 }
 
 public struct DiskSectionView: View, Equatable {
+    let title: String
     let usage: DiskUsageSnapshot?
     let io: DiskIORates?
 
-    public init(usage: DiskUsageSnapshot?, io: DiskIORates?) {
+    public init(usage: DiskUsageSnapshot?, io: DiskIORates?, title: String = "Disk") {
+        self.title = title
         self.usage = usage
         self.io = io
     }
 
     public var body: some View {
-        SectionView(icon: "▦", title: "Disk") {
+        SectionView(icon: "▦", title: title) {
             if usage == nil && io == nil {
                 Text("No data").foregroundStyle(Theme.dim)
             } else {
@@ -100,6 +102,8 @@ public struct DiskSectionView: View, Equatable {
                 }
                 if let io {
                     TextRow(label: "Speed", value: Fmt.readWritePair(read: io.read, write: io.write))
+                } else {
+                    TextRow(label: "Speed", value: "—")
                 }
             }
         }

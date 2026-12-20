@@ -17,6 +17,7 @@
 - **CPU** — total usage, top-3 busiest cores, load average, SoC temperature, usage trend sparkline
 - **Memory** — used/free, total, cached, available
 - **Disk** — root volume usage, used/free space, read/write speed
+- **External drives** — each visible local external volume gets a section named after the volume. Usage and free space are per volume. Read/write speed is per physical drive, so volumes on the same drive share a speed reading. Toggle these sections under Settings → Sections → External drives.
 - **Power** — charge level, battery health, status, cycle count, temperature
 - **Network** — download/upload sparklines with rates, active interface and local IP
 - **Processes** — top-3 by CPU with memory footprint
